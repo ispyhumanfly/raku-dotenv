@@ -1,22 +1,30 @@
 {
-    "perl" : "6.d",
-    "name" : "Env::Dotenv",
-    "api"  : "0",
-    "auth" : "zef:ispyhumanfly",
-    "version" : "0.0.6",
-    "meta-version": "0",
-    "description" : "A shim to load environment variables from .env into ENV in development.",
-    "authors" : [ "ispyhumanfly" ],
-    "license" : "Artistic-2.0",
-    "provides" : {
-        "Env::Dotenv" : "lib/Env/Dotenv.rakumod"
+    "raku": "6.d",
+    "perl": "6.d",
+    "name": "Env::Dotenv",
+    "api": "1",
+    "auth": "zef:ispyhumanfly",
+    "version": "0.1.0",
+    "meta-version": "1",
+    "description": "A shim to load environment variables from .env into ENV in development.",
+    "authors": [ "ispyhumanfly" ],
+    "license": "Artistic-2.0",
+    "provides": {
+        "Env::Dotenv": "lib/Env/Dotenv.rakumod"
     },
-    "depends" : [],
-    "build-depends" : ["File::Find"],
-    "test-depends" : [ "Test", "Test::META"],
-    "resources" : [],
+    "depends": [],
+    "build-depends": [],
+    "test-depends": [ "Test", "Test::META" ],
+    "resources": [],
     "tags": [
-      "Utils", "Env", "Development", "12Factor"
+        "Utils",
+        "Env",
+        "Development",
+        "12Factor"
     ],
-    "source-url" : "git://github.com/ispyhumanfly/raku-dotenv.git"
+    "source-url": "https://github.com/ispyhumanfly/raku-dotenv.git",
+    "support": {
+        "source": "https://github.com/ispyhumanfly/raku-dotenv.git",
+        "bugtracker": "https://github.com/ispyhumanfly/raku-dotenv/issues"
+    }
 }
