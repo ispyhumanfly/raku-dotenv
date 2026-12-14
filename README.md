@@ -2,46 +2,57 @@
 
 [![License: Artistic-2.0](https://img.shields.io/badge/License-Artistic%202.0-0298c3.svg)](https://opensource.org/licenses/Artistic-2.0)
 ![Zef Badge](https://raku.land/zef:ispyhumanfly/Env::Dotenv/badges/version)
+[![CI](https://github.com/ispyhumanfly/raku-dotenv/actions/workflows/ci.yml/badge.svg)](https://github.com/ispyhumanfly/raku-dotenv/actions/workflows/ci.yml)
 [![SparrowCI](https://ci.sparrowhub.io/project/gh-ispyhumanfly-raku-dotenv/badge)](https://ci.sparrowhub.io)
 
-A shim to load environment variables from .env into ENV in development. Based on the original [bkeepers](https://github.com/bkeepers/dotenv) module written in Ruby.
-And from this one https://pypi.org/project/python-dotenv/
+A shim to load environment variables from `.env` into `%*ENV` in development.
+Inspired by [bkeepers/dotenv](https://github.com/bkeepers/dotenv) and
+[python-dotenv](https://pypi.org/project/python-dotenv/).
 
 ## Synopsis
 
-In your application or scripts root directory, create a `.env` file and place some variables in it.
+In your application root, create a `.env` file:
 
 ```shell
 MY_SECRET_INFO="some value"
 MY_API_KEY=123123oiashdam,hwejk1h23kbaamn
 ```
 
-Then inside of your script...
+Then in your script:
 
 ```raku
-use v6;
-use Env::Dotenv :ALL;
+use Env::Dotenv;
 
 dotenv_load();
 
-for %*ENV.kv -> $key, $value {
-    "$key: $value".say;
-}
+say %*ENV<MY_SECRET_INFO>;
 
 my %dotenv = dotenv_values();
-
-say %dotenv{"MY_SECRET_INFO"};
-
-for dotenv_values().kv -> $key, $value {
-    "$key: $value".say;
-}
-
+say %dotenv<MY_SECRET_INFO>;
 ```
 
-A command line interface is also in the works. Right now it only outputs the variables it finds inside of your `.env`.
+Load a specific file, or keep existing environment values:
+
+```raku
+dotenv_load('.env.local');
+dotenv_load('.env', :!override);
+```
+
+Object-oriented usage is also available:
+
+```raku
+my $dotenv = Dotenv.new;
+$dotenv.load;
+say $dotenv.values;
+```
+
+## CLI
+
+Print the variables found in `.env` (or another file path):
 
 ```shell
 $ dotenv
+$ dotenv .env.production
 ```
 
 ## Installation
@@ -51,7 +62,9 @@ $ dotenv
 ```shell
 zef install Env::Dotenv
 ```
-### Unstable
+
+### From source
+
 ```shell
 zef install -v https://github.com/ispyhumanfly/raku-dotenv.git
 ```

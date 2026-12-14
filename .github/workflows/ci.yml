@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - '*'
+    tags-ignore:
+      - '*'
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+        raku-version:
+          - "latest"
+          - "2024.10"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Raku/setup-raku@v1
+        with:
+          raku-version: ${{ matrix.raku-version }}
+
+      - name: Show Raku version
+        run: raku -v && zef --version
+
+      - name: Install dependencies
+        run: zef install --deps-only --test-depends --/test .
+
+      - name: Run tests
+        run: zef test . -v
+
+      - name: Install package
+        run: zef install . --force-install --/test

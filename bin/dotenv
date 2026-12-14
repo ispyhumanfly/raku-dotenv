@@ -1,20 +1,22 @@
-#!raku
+#!/usr/bin/env raku
 
-use v6;
-use lib "lib";
+use v6.d;
+use Env::Dotenv;
 
-use Env::Dotenv :ALL;
+my $path = @*ARGS[0] // '.env';
 
-dotenv_load();
-
-for %*ENV.kv -> $key, $value {
-    "$key: $value".say;
+unless $path.IO.e {
+    note "dotenv: file not found: $path";
+    exit 1;
 }
 
-my %dotenv = dotenv_values();
+my %values = dotenv_values($path);
 
-say %dotenv{"MY_SECRET_INFO"};
+if %values.elems == 0 {
+    note "dotenv: no variables found in $path";
+    exit 0;
+}
 
-for dotenv_values().kv -> $key, $value {
-    "$key: $value".say;
+for %values.keys.sort -> $key {
+    say "$key=%values{$key}";
 }

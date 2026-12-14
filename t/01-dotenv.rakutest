@@ -1,0 +1,56 @@
+use v6.d;
+use Test;
+use Env::Dotenv;
+
+my $tmpdir = $*TMPDIR.add("raku-dotenv-$*PID-{time}");
+$tmpdir.mkdir;
+my $env-file = $tmpdir.add('.env');
+END {
+    try $env-file.unlink;
+    try $tmpdir.rmdir;
+}
+
+$env-file.spurt: q:to/ENV/;
+# comment should be ignored
+
+PLAIN=plain-value
+QUOTED="hello world"
+SINGLE='single quoted'
+EQUALS=a=b=c
+EMPTY=
+export EXPORTED=from-export
+WITH_COMMENT=keep-me # trailing comment
+ENV
+
+plan 14;
+
+my %values = dotenv_values($env-file);
+
+is %values<PLAIN>, 'plain-value', 'plain values parse';
+is %values<QUOTED>, 'hello world', 'double quotes are stripped';
+is %values<SINGLE>, 'single quoted', 'single quotes are stripped';
+is %values<EQUALS>, 'a=b=c', 'values may contain =';
+is %values<EMPTY>, '', 'empty values are allowed';
+is %values<EXPORTED>, 'from-export', 'export prefix is supported';
+is %values<WITH_COMMENT>, 'keep-me', 'inline comments are stripped for unquoted values';
+nok %values{'# comment should be ignored'}:exists, 'comment lines are ignored';
+is %values.elems, 7, 'only real assignments are kept';
+
+%*ENV<PLAIN>:delete;
+%*ENV<PRESERVE_ME> = 'original';
+%*ENV<QUOTED>:delete;
+
+my %loaded = dotenv_load($env-file);
+is %*ENV<PLAIN>, 'plain-value', 'dotenv_load populates %*ENV';
+is %*ENV<QUOTED>, 'hello world', 'dotenv_load strips quotes into %*ENV';
+is %loaded<EQUALS>, 'a=b=c', 'dotenv_load returns the parsed map';
+
+dotenv_load($env-file, :!override);
+%*ENV<PLAIN> = 'already-set';
+dotenv_load($env-file, :!override);
+is %*ENV<PLAIN>, 'already-set', ':!override leaves existing keys alone';
+
+my $dotenv = Dotenv.new(:path($env-file));
+is $dotenv.values<EXPORTED>, 'from-export', 'OOP values() reads the file';
+
+done-testing;
