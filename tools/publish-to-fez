@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Publish the current Raku distribution to the zef ecosystem via fez.
+#
+# Required environment secrets / vars:
+#   FEZ_USERNAME  - fez username (for Env::Dotenv this is ispyhumanfly)
+#   FEZ_KEY       - fez auth key from ~/.fez-config.json after `fez login`
+#
+# Usage:
+#   tools/publish-to-fez              # review + upload
+#   tools/publish-to-fez --dry-run    # review + bundle only
+#   tools/publish-to-fez --force      # skip review soft-fail prompts
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [[ -x "$HOME/.rakubrew/bin/rakubrew" ]]; then
+  eval "$("$HOME/.rakubrew/bin/rakubrew" init Bash)"
+fi
+
+if ! command -v fez >/dev/null 2>&1; then
+  echo "fez is not installed. Install with: zef install fez --/test" >&2
+  exit 1
+fi
+
+if [[ -z "${FEZ_USERNAME:-}" || -z "${FEZ_KEY:-}" ]]; then
+  echo "Missing FEZ_USERNAME and/or FEZ_KEY." >&2
+  echo "Add them as Cloud Agent secrets, then re-run." >&2
+  echo "Get FEZ_KEY from ~/.fez-config.json after a local: fez login" >&2
+  exit 1
+fi
+
+DRY_RUN=0
+FORCE_ARGS=(--unattended)
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run|-d) DRY_RUN=1; shift ;;
+    --force|-f) FORCE_ARGS+=(--force); shift ;;
+    -h|--help)
+      sed -n '2,14p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+# Prefer a secret-backed ~/.fez-config.json over interactive `fez login`.
+# Do not set FEZ_CONFIG: fez uses that for BOTH the packaged defaults and the
+# user file, which would drop requestors/host and break HTTP uploads.
+FEZ_CONFIG_PATH="$HOME/.fez-config.json"
+umask 077
+python3 - "$FEZ_CONFIG_PATH" "$FEZ_USERNAME" "$FEZ_KEY" <<'PY'
+import json, sys
+from pathlib import Path
+
+path, username, key = sys.argv[1:4]
+cfg_path = Path(path)
+cfg = {}
+if cfg_path.exists():
+    try:
+        cfg = json.loads(cfg_path.read_text())
+    except json.JSONDecodeError:
+        cfg = {}
+
+cfg["ecosystems"] = cfg.get("ecosystems") or {"zef": "https://42.zef.pm"}
+cfg["un"] = username
+cfg["key"] = key
+cfg.setdefault("groups", [])
+
+# Keep only user/auth fields here. Packaged fez config supplies host/requestors.
+for drop in ("host", "requestors", "bundlers"):
+    cfg.pop(drop, None)
+
+cfg_path.write_text(json.dumps(cfg, indent=2) + "\n")
+print(f"Wrote fez auth for {username} -> {path}")
+PY
+
+echo "META version: $(python3 -c 'import json; print(json.load(open("META6.json"))["version"])')"
+echo "Running fez review..."
+fez review
+
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "Dry run: uploading with --dry-run"
+  fez upload --dry-run "${FORCE_ARGS[@]}"
+  echo "Dry run complete; nothing was published."
+  exit 0
+fi
+
+echo "Uploading to fez/zef..."
+fez upload "${FORCE_ARGS[@]}"
+echo "Upload finished. Verify with: zef update && zef search Env::Dotenv"

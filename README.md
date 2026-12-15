@@ -68,3 +68,15 @@ zef install Env::Dotenv
 ```shell
 zef install -v https://github.com/ispyhumanfly/raku-dotenv.git
 ```
+
+## Publishing (maintainers)
+
+Releases go to the zef ecosystem with [fez](https://github.com/tony-o/raku-fez), not SparrowCI.
+
+```shell
+# once locally: fez login   # then copy `key` from ~/.fez-config.json
+export FEZ_USERNAME=ispyhumanfly
+export FEZ_KEY='…'          # Cloud Agent secret preferred
+tools/publish-to-fez --dry-run
+tools/publish-to-fez
+```
