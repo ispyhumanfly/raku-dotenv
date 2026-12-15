@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Publish the current Raku distribution to the zef ecosystem via fez.
 #
-# Required environment secrets / vars:
-#   FEZ_USERNAME  - fez username (for Env::Dotenv this is ispyhumanfly)
-#   FEZ_KEY       - fez auth key from ~/.fez-config.json after `fez login`
+# Auth (Cloud Agent secrets / env vars):
+#   FEZ_USERNAME  - defaults to ispyhumanfly
+#   FEZ_KEY       - fez auth key (optional if FEZ_PASSWORD is set)
+#   FEZ_PASSWORD  - fez account password; used to mint FEZ_KEY when missing
 #
 # Usage:
 #   tools/publish-to-fez              # review + upload
@@ -17,18 +18,42 @@ cd "$ROOT"
 if [[ -x "$HOME/.rakubrew/bin/rakubrew" ]]; then
   eval "$("$HOME/.rakubrew/bin/rakubrew" init Bash)"
 fi
+export PATH="${HOME}/.local/rakudo/bin:${HOME}/.local/rakudo/share/perl6/site/bin:${PATH}"
 
 if ! command -v fez >/dev/null 2>&1; then
   echo "fez is not installed. Install with: zef install fez --/test" >&2
   exit 1
 fi
 
-if [[ -z "${FEZ_USERNAME:-}" || -z "${FEZ_KEY:-}" ]]; then
-  echo "Missing FEZ_USERNAME and/or FEZ_KEY." >&2
-  echo "Add them as Cloud Agent secrets, then re-run." >&2
-  echo "Get FEZ_KEY from ~/.fez-config.json after a local: fez login" >&2
-  exit 1
-fi
+FEZ_USERNAME="${FEZ_USERNAME:-ispyhumanfly}"
+
+resolve_fez_key() {
+  if [[ -n "${FEZ_KEY:-}" ]]; then
+    return 0
+  fi
+  if [[ -z "${FEZ_PASSWORD:-}" ]]; then
+    echo "Missing FEZ_KEY (or FEZ_PASSWORD to mint one)." >&2
+    echo "Add FEZ_PASSWORD as a Cloud Agent secret (username defaults to ispyhumanfly)," >&2
+    echo "or set FEZ_KEY from ~/.fez-config.json after a local: fez login" >&2
+    exit 1
+  fi
+
+  echo "No FEZ_KEY set; logging into fez as ${FEZ_USERNAME} to mint one..."
+  # Non-interactive: call Fez::API::login directly (CLI login always prompts).
+  FEZ_KEY="$(
+    FEZ_USERNAME="$FEZ_USERNAME" FEZ_PASSWORD="$FEZ_PASSWORD" raku -e '
+      use Fez::API;
+      my $response = login(%*ENV<FEZ_USERNAME>, %*ENV<FEZ_PASSWORD>);
+      unless $response.success {
+        note "fez login failed: ", ($response.message // "unknown error");
+        exit 1;
+      }
+      print $response.key;
+    '
+  )"
+  export FEZ_KEY
+  echo "Minted fez auth key for ${FEZ_USERNAME}."
+}
 
 DRY_RUN=0
 FORCE_ARGS=(--unattended)
@@ -37,7 +62,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run|-d) DRY_RUN=1; shift ;;
     --force|-f) FORCE_ARGS+=(--force); shift ;;
     -h|--help)
-      sed -n '2,14p' "$0"
+      sed -n '2,16p' "$0"
       exit 0
       ;;
     *)
@@ -46,6 +71,8 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+resolve_fez_key
 
 # Prefer a secret-backed ~/.fez-config.json over interactive `fez login`.
 # Do not set FEZ_CONFIG: fez uses that for BOTH the packaged defaults and the

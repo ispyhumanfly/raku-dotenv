@@ -74,9 +74,9 @@ zef install -v https://github.com/ispyhumanfly/raku-dotenv.git
 Releases go to the zef ecosystem with [fez](https://github.com/tony-o/raku-fez), not SparrowCI.
 
 ```shell
-# once locally: fez login   # then copy `key` from ~/.fez-config.json
-export FEZ_USERNAME=ispyhumanfly
-export FEZ_KEY='…'          # Cloud Agent secret preferred
+# Cloud Agent secrets (username defaults to ispyhumanfly):
+#   FEZ_PASSWORD  — preferred; script mints an auth key via fez login API
+#   FEZ_KEY       — optional alternative from ~/.fez-config.json after `fez login`
 tools/publish-to-fez --dry-run
 tools/publish-to-fez
 ```
